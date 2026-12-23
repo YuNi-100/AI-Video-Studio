@@ -1,3 +1,4 @@
+from app.version import VERSION_TAG
 from PySide6.QtCore import Qt, QSignalBlocker, QTimer
 from PySide6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QButtonGroup, QLineEdit, QSplitter, QMessageBox, QFileDialog, QComboBox, QFrame, QSizePolicy)
@@ -98,7 +99,7 @@ class MainWindow(EditGroups, WorkSubtitles, ProjectHistory, ClipClipboardWorkflo
         self.whisper_cache = Path(__file__).resolve().parents[2] / ".cache" / "whisper"
         self.resize(1480, 940)
         self.setMinimumSize(1180, 780)
-        self.setWindowTitle("AI Video Studio · V0.3 / 검색·장면 태그")
+        self.setWindowTitle(f"AI Video Studio · {VERSION_TAG} / 검색·장면 태그")
         root = QWidget()
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
@@ -106,7 +107,7 @@ class MainWindow(EditGroups, WorkSubtitles, ProjectHistory, ClipClipboardWorkflo
         layout.setSpacing(12)
         header = QHBoxLayout()
         header.addWidget(label("◈  AI VIDEO STUDIO", "brand"))
-        header.addWidget(label("V0.3", "badge"))
+        header.addWidget(label(VERSION_TAG, "badge"))
         header.addSpacing(12)
         project_header=QFrame()
         project_header.setObjectName('projectHeader')
@@ -429,7 +430,7 @@ class MainWindow(EditGroups, WorkSubtitles, ProjectHistory, ClipClipboardWorkflo
         super().closeEvent(event)
 
     def refresh_title(self):
-        self.setWindowTitle(f"{'* ' if self.dirty else ''}{self.project.name} · AI Video Studio V0.3 / 검색·장면 태그")
+        self.setWindowTitle(f"{'* ' if self.dirty else ''}{self.project.name} · AI Video Studio {VERSION_TAG} / 검색·장면 태그")
         self.save_state.setText("변경됨" if self.dirty else ("저장됨" if self.project_path else "저장 안 됨"))
 
     def mark_dirty(self):

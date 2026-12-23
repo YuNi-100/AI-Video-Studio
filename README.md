@@ -1,4 +1,4 @@
-# AI Video Studio V0.3.1
+# AI Video Studio v0.3.1
 
 Windows 11 / Python 3.14 일반 64-bit / PySide6 6.12.0. 로컬 자동 자막, 무음 후보 검토, 편집본 관리·컷 편집·MP4 출력을 지원합니다.
 
@@ -17,7 +17,7 @@ Windows 11 / Python 3.14 일반 64-bit / PySide6 6.12.0. 로컬 자동 자막, �
 Get-FileHash .\AI-Video-Studio-0.3.1-Win64-Setup.exe -Algorithm SHA256
 ~~~
 
-**SHA-256** A44588C0B3393CFDE7CFE09207A60E2A2B99D5CEA5EAF8D9BD1D267F399160D5
+**SHA-256** C59BEBDFCCBDC6F576189D9B153D27035F05E18B4352FDCE994D91A83F769004
 
 Windows 설정 → 앱 → 설치된 앱에서 제거할 수 있습니다. 프로젝트와 원본 영상은 설치 폴더 밖에 보관하세요.
 

@@ -1,12 +1,12 @@
-# AI Video Studio V0.3
+# AI Video Studio V0.3.1
 
 Windows 11 / Python 3.14 일반 64-bit / PySide6 6.12.0. 로컬 자동 자막, 무음 후보 검토, 편집본 관리·컷 편집·MP4 출력을 지원합니다.
 
 ## Windows 11 64비트 설치
 
-[설치 파일 다운로드 · EXE, 456 MB](https://github.com/YuNi-100/AI-Video-Studio/releases/download/v0.3.0/AI-Video-Studio-0.3-Win64-Setup.exe) · [릴리스 보기](https://github.com/YuNi-100/AI-Video-Studio/releases/tag/v0.3.0)
+[설치 파일 다운로드 · EXE, 456 MB](https://github.com/YuNi-100/AI-Video-Studio/releases/download/v0.3.1/AI-Video-Studio-0.3.1-Win64-Setup.exe) · [릴리스 보기](https://github.com/YuNi-100/AI-Video-Studio/releases/tag/v0.3.1)
 
-1. **AI-Video-Studio-0.3-Win64-Setup.exe** 하나를 내려받습니다. Python, FFmpeg, FFprobe가 포함되어 있습니다.
+1. **AI-Video-Studio-0.3.1-Win64-Setup.exe** 하나를 내려받습니다. Python, FFmpeg, FFprobe가 포함되어 있습니다.
 2. 파일을 실행하고 한국어 설치 마법사를 따릅니다. 현재 사용자 계정에 설치되며 2GB 이상 여유 공간을 권장합니다.
 3. 시작 메뉴의 **AI Video Studio**를 실행합니다. 설치 중 바탕 화면 바로 가기도 선택할 수 있습니다.
 4. 영상을 추가해 재생합니다. 자동 자막을 처음 사용할 때 선택한 Whisper 모델을 내려받으므로 인터넷 연결과 추가 공간이 필요합니다.
@@ -14,10 +14,10 @@ Windows 11 / Python 3.14 일반 64-bit / PySide6 6.12.0. 로컬 자동 자막, �
 코드 서명이 없어 Windows SmartScreen 경고가 표시될 수 있습니다. 다운로드 폴더의 PowerShell에서 아래 명령으로 SHA-256을 확인하세요. 값이 다르면 실행하지 마세요.
 
 ~~~powershell
-Get-FileHash .\AI-Video-Studio-0.3-Win64-Setup.exe -Algorithm SHA256
+Get-FileHash .\AI-Video-Studio-0.3.1-Win64-Setup.exe -Algorithm SHA256
 ~~~
 
-**SHA-256** 3FF1ECF4A1A6600B2D5A467DB1C5063CDD436215E0D0A65CB6C44B00DA14F581
+**SHA-256** A44588C0B3393CFDE7CFE09207A60E2A2B99D5CEA5EAF8D9BD1D267F399160D5
 
 Windows 설정 → 앱 → 설치된 앱에서 제거할 수 있습니다. 프로젝트와 원본 영상은 설치 폴더 밖에 보관하세요.
 

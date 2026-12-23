@@ -77,6 +77,16 @@ class SequenceUITests(unittest.TestCase):
         while not p() and time.monotonic()<deadline:
             QTest.qWait(20)
         self.assertTrue(p())
+    @unittest.skipUnless(os.name == 'nt', 'Windows path casing')
+    def test_mixed_case_source_keeps_registered_path(self):
+        w = self.w
+        variant = self.source.swapcase()
+        self.assertNotEqual(variant, self.source)
+        w.create_edit_sequence(variant, [(0, 1)], 7.188)
+        self.assertEqual(w.active_sequence()['source'], self.source)
+        self.assertEqual(w.timeline.sequence_tabs.count(), 2)
+        self.assertEqual(w.media.paths(), [self.source])
+
     def test_create_multiple_tabs_source_preserved_and_restore(self):
         w=self.w
         before=Path(self.source).read_bytes()

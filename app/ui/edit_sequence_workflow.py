@@ -50,6 +50,14 @@ class EditSequenceWorkflow:
         if len(self.project.edit_sequences)>=1000:
             self.statusBar().showMessage('시퀀스는 최대 1000개입니다.')
             return
+        # Match the resolved key stored by MediaPanel before mark_dirty prunes orphans.
+        paths = self.media.paths()
+        source = str(source)
+        if source not in paths:
+            source = str(Path(source).expanduser().resolve())
+            if source not in paths:
+                self.statusBar().showMessage('미디어 보관함에 등록된 영상을 선택하세요.')
+                return
         number=1
         names={s['name'] for s in self.project.edit_sequences}
         while f'무음 컷 {number}' in names:

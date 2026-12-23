@@ -164,6 +164,9 @@ class TimelineWorkflow:
                 return
 
     def timeline_select(self, index):
+        if self.active_sequence():
+            self.select_subtitle(index,sync_timeline=False,seek=False)
+            return
         if self.timeline.scope.currentIndex() == 0:
             self.select_subtitle(index)
             return

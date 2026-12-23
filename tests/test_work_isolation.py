@@ -107,6 +107,7 @@ class WorkIsolationTests(unittest.TestCase):
     def test_ripple_moves_playhead_to_deleted_cut_start_and_history_restores_both(self):
         w=self.w;c=w.timeline.canvas;seq=example();w.project.edit_sequences=[seq];w.open_edit_sequence(seq['id'])
         self.click_timeline();w.request_timeline_seek(1500)
+        w.select_sequence_clip('video',2)
         QTest.keyClick(c,Qt.Key.Key_Backspace,Qt.KeyboardModifier.AltModifier)
         self.assertEqual(w.transport_position_value(),1000)
         self.assertEqual([r['at'] for r in sequence_clips(w.active_sequence())],[0,0,2,2])

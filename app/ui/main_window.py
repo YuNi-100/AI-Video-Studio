@@ -586,6 +586,7 @@ class MainWindow(EditGroups, WorkSubtitles, ProjectHistory, ClipClipboardWorkflo
             if select>=0:self.subtitle_panel.editor.set_selection(select)
             return
         self.preview.edit_name=""
+        self.subtitle_panel.editor.run_info.show()
         self.preview.set_sequence_ranges(None)
         if hasattr(self,"video_export_action"):self.video_export_action.setEnabled(False)
         self.subtitle_panel.setEnabled(False)
@@ -757,8 +758,11 @@ class MainWindow(EditGroups, WorkSubtitles, ProjectHistory, ClipClipboardWorkflo
         self.statusBar().showMessage("자막 수정을 적용했습니다. 프로젝트를 저장하세요.")
         return True
 
-    def select_subtitle(self, row):
+    def select_subtitle(self, row, *, sync_timeline=True, seek=True):
         editor = self.subtitle_panel.editor
+        if not sync_timeline and row==editor.selected_index:
+            self.subtitle_panel.tabs.setCurrentIndex(1)
+            return
         target = deepcopy(editor.segments[row]) if 0 <= row < len(editor.segments) else None
         if not self.resolve_subtitle_edit():
             with QSignalBlocker(editor.table):
@@ -768,7 +772,9 @@ class MainWindow(EditGroups, WorkSubtitles, ProjectHistory, ClipClipboardWorkflo
         if target is not None:
             row = next((i for i, s in enumerate(editor.segments) if s == target), row)
         editor.set_selection(row)
-        if 0 <= row < len(editor.segments) and self.preview.ready:
+        if sync_timeline and self.active_sequence() and 0 <= row < len(editor.segments):
+            self.select_sequence_clip('subtitle',row,additive=False,individual=False)
+        if seek and 0 <= row < len(editor.segments) and self.preview.ready:
             self.preview.seek_timeline(round(editor.segments[row]["start"] * 1000))
         self.subtitle_panel.tabs.setCurrentIndex(1)
 

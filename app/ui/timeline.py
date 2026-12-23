@@ -397,6 +397,8 @@ class TrackCanvas(QWidget):
                 self.clip_edited.emit(track,key,mode,delta,self._ripple or bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
             else:
                 self.clip_seek_requested.emit(min(self.duration,self.value_at(event.position().x())))
+                if track=='subtitle' and key in self.selected_subtitles:
+                    self.subtitle_selected.emit(key)
             self.unsetCursor()
             self.update()
             return

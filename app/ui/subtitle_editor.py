@@ -120,6 +120,8 @@ class SubtitleEditor(QWidget):
         with QSignalBlocker(self.table):
             if self.selected_index >= 0:
                 self.table.selectRow(self.selected_index)
+                item=self.table.item(self.selected_index,0)
+                if item is not None:self.table.scrollToItem(item)
             else:
                 self.table.clearSelection()
                 self.table.setCurrentCell(-1, -1)

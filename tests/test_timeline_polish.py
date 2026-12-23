@@ -48,12 +48,14 @@ class TimelinePolishTests(unittest.TestCase):
             self.app.sendEvent(c,QKeyEvent(QEvent.Type.KeyPress,Qt.Key.Key_Space,Qt.KeyboardModifier.NoModifier,'',True,1))
             toggle.assert_not_called()
 
-    def test_seek_selects_video_and_its_linked_items_and_clears_at_end(self):
+    def test_seek_preserves_linked_selection_even_at_end(self):
         w=self.w;c=w.timeline.canvas;self.click_timeline()
+        w.select_sequence_clip('video',0)
         w.request_timeline_seek(2500)
+        self.assertEqual(w.transport_position_value(),2500)
         self.assertEqual(c.selected_track,'video');self.assertEqual(c.selected_keys,{0,1})
         w.request_timeline_seek(7000)
-        self.assertEqual(c.selected_keys,set());self.assertIsNone(c.selected_clip)
+        self.assertEqual(c.selected_keys,{0,1});self.assertEqual(c.selected_clip,0)
 
     def test_subtitle_row_gap_click_close_undo_redo(self):
         w=self.w;c=w.timeline.canvas
@@ -68,10 +70,12 @@ class TimelinePolishTests(unittest.TestCase):
         w.redo_subtitle()
         self.assertEqual([r['at'] for r in sequence_clips(w.active_sequence())],[0,0,1,1,2,2])
 
-    def test_video_priority_changes_with_seek_but_not_passive_playback(self):
+    def test_explicit_selection_survives_seek_and_passive_playback(self):
         w=self.w;c=w.timeline.canvas
         seq=example();w.project.edit_sequences=[seq];w.open_edit_sequence(seq['id'])
         w.request_timeline_seek(1200)
+        self.assertIsNone(c.selected_clip)
+        w.select_sequence_clip('video',2)
         self.assertEqual(c.selected_clip,2);self.assertEqual(c.selected_keys,{2,3})
         self.assertEqual(c.selected_subtitles,{1})
         c.selected_keys=set();c.selected_subtitles=set()
@@ -81,9 +85,11 @@ class TimelinePolishTests(unittest.TestCase):
         w.transport_position(1400)
         self.assertEqual((c.selected_keys,c.selected_subtitles),selection)
         w.request_timeline_seek(2500)
-        self.assertFalse(c.selected_keys);self.assertFalse(c.selected_subtitles)
+        self.assertEqual((c.selected_keys,c.selected_subtitles),selection)
         seq['linked']=False;w.project.edit_sequences=[seq]
         w.request_timeline_seek(3200)
+        self.assertEqual((c.selected_keys,c.selected_subtitles),selection)
+        w.select_sequence_clip('video',4)
         self.assertEqual(c.selected_keys,{4});self.assertEqual(c.selected_track,'video')
 
     def test_toolbar_and_track_labels_have_padding_inside_border(self):
@@ -92,7 +98,7 @@ class TimelinePolishTests(unittest.TestCase):
             w.resize(*size);QTest.qWait(30)
             panel=w.timeline.editing_panel
             button=w.timeline.undo
-            self.assertGreaterEqual(button.mapTo(panel,QPoint(0,0)).y(),10)
-            self.assertGreaterEqual(w.timeline.canvas.mapTo(panel,QPoint(0,0)).x(),10)
+            self.assertEqual(button.mapTo(panel,QPoint(0,0)).y(),4)
+            self.assertEqual(w.timeline.canvas.mapTo(panel,QPoint(0,0)).x(),8)
             self.assertGreater(w.timeline.canvas.mapTo(panel,QPoint(0,0)).y(),button.mapTo(panel,QPoint(0,button.height())).y())
         if os.environ.get('STUDIO_POLISH_PREVIEW'):w.grab().save(os.environ['STUDIO_POLISH_PREVIEW'])

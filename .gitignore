@@ -19,3 +19,19 @@ outputs/
 *.wav
 !tests/fixtures/*.mp4
 !tests/fixtures/*.mov
+
+# Local project data, model weights and backups
+*.bak
+*.zip
+*.7z
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.gguf
+*.bin
+*.mkv
+*.avi
+*.webm
+*.m4v
+*.avsp.*

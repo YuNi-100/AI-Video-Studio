@@ -2,10 +2,11 @@ import os
 os.environ['QT_QPA_PLATFORM']='offscreen'
 import unittest,tempfile,time
 from copy import deepcopy
+from unittest.mock import patch
 from pathlib import Path
 from PySide6.QtCore import Qt,QPointF,QEvent
 from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QApplication,QStyle
+from PySide6.QtWidgets import QApplication,QStyle,QMessageBox
 from PySide6.QtTest import QTest
 from app.features.silence.sequence import validate_sequence,sequence_clips,sequence_layout,move_clips,move_timeline_items,edit_clip,combine_sequences,splice_sequence,insert_sources
 from app.ui.main_window import MainWindow
@@ -103,6 +104,55 @@ class MixedUITests(unittest.TestCase):
         self.assertEqual(c.selected_keys,{0,1,4,5})
         self.click(500,47,True)
         self.assertEqual(c.selected_keys,{4,5})
+    def test_timeline_caption_click_opens_matching_review_row(self):
+        w=self.w;c=w.timeline.canvas;e=w.subtitle_panel.editor
+        w.subtitle_panel.tabs.setCurrentIndex(0)
+        self.click(1350,90)
+        self.assertEqual(e.selected_index,1);self.assertEqual(e.table.currentRow(),1)
+        self.assertEqual(e.text.toPlainText(),'둘째 자막')
+        self.assertEqual(w.subtitle_panel.tabs.currentIndex(),1)
+        self.assertTrue(e.apply_button.isEnabled())
+        self.assertEqual(c.selected_keys,{2,3});self.assertEqual(c.selected_subtitles,{1})
+        self.assertTrue(w.timeline_focus.active)
+    def test_review_row_click_selects_matching_timeline_set(self):
+        w=self.w;c=w.timeline.canvas;e=w.subtitle_panel.editor
+        c.selection_additive=True;c.selection_alt=True
+        e.table.setCurrentCell(2,1)
+        self.assertEqual(e.text.toPlainText(),'셋째 자막')
+        self.assertEqual(c.selected_keys,{4,5});self.assertEqual(c.selected_subtitles,{2})
+        self.assertFalse(c.individual_selection)
+    def test_timeline_caption_review_edit_updates_work_only_and_can_undo(self):
+        w=self.w;source=deepcopy(w.project.subtitles[SOURCE])
+        self.click(1350,90)
+        w.subtitle_panel.editor.text.setPlainText('둘째 문장 수정')
+        self.assertTrue(w.apply_subtitle_edit())
+        self.assertEqual(w.timeline.canvas.segments[1]['text'],'둘째 문장 수정')
+        self.assertTrue(w.timeline.canvas.segments[1]['reviewed'])
+        self.assertEqual(w.project.subtitles[SOURCE],source)
+        w.undo_subtitle()
+        self.assertEqual(w.timeline.canvas.segments[1]['text'],'둘째 자막')
+    def test_alt_caption_click_keeps_individual_selection_and_opens_editor(self):
+        c=self.w.timeline.canvas;e=self.w.subtitle_panel.editor
+        p=(self.x(1350),90);self.gesture(p,p,Qt.KeyboardModifier.AltModifier)
+        self.assertFalse(c.selected_keys);self.assertEqual(c.selected_subtitles,{1})
+        self.assertTrue(c.individual_selection);self.assertEqual(e.selected_index,1)
+    def test_same_caption_click_keeps_pending_text(self):
+        e=self.w.subtitle_panel.editor
+        self.click(350,90);e.text.setPlainText('아직 수정 중')
+        with patch.object(QMessageBox,'question') as question:
+            self.click(350,90)
+            question.assert_not_called()
+        self.assertEqual(e.text.toPlainText(),'아직 수정 중')
+        e.set_selection(0)
+    def test_caption_click_cancel_preserves_pending_editor_buffer(self):
+        e=self.w.subtitle_panel.editor
+        self.click(350,90);e.text.setPlainText('유지할 수정')
+        with patch.object(QMessageBox,'question',return_value=QMessageBox.StandardButton.Cancel):
+            self.click(1350,90)
+        self.assertEqual(e.selected_index,0);self.assertEqual(e.text.toPlainText(),'유지할 수정')
+        e.set_selection(0)
+    def test_work_target_filename_is_hidden_in_review_panel(self):
+        self.assertTrue(self.w.subtitle_panel.editor.run_info.isHidden())
     def test_mixed_selection_drag_history_save_reload(self):
         w=self.w;c=w.timeline.canvas
         self.click(500,47)

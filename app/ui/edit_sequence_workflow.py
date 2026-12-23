@@ -133,6 +133,7 @@ class EditSequenceWorkflow:
         with QSignalBlocker(basis):basis.setCurrentIndex(basis.findData("timeline"))
         basis.setEnabled(False);basis.setToolTip("선택한 작업본의 시간 기준으로 출력합니다.")
         self.subtitle_panel.editor.run_info.setText("작업 대상: "+seq["name"]+" · 편집본 시간 기준")
+        self.subtitle_panel.editor.run_info.hide()
         self.subtitle_panel.status.setText("자막 작업 대상: "+seq["name"])
         self.export_action.setEnabled(bool(cues))
         if hasattr(self,"video_export_action"):self.video_export_action.setEnabled(bool(sequence_clips(seq)))
@@ -181,7 +182,7 @@ class EditSequenceWorkflow:
         self.update_history_controls()
         return True
 
-    def select_sequence_clip(self,track,index):
+    def select_sequence_clip(self,track,index,*,additive=None,individual=None):
         if not self.active_sequence():
             return
         if self.preview._playing:
@@ -193,7 +194,8 @@ class EditSequenceWorkflow:
         already=index in (canvas.selected_subtitles if track=='subtitle' else canvas.selected_keys)
         owner=canvas.segments[index].get('owner') if track=='subtitle' else clips[index]['group']
         keys=set();subtitles=set()
-        individual=canvas.selection_alt
+        individual=canvas.selection_alt if individual is None else individual
+        additive=canvas.selection_additive if additive is None else additive
         if individual:
             if track=='subtitle':subtitles={index}
             else:keys={index}
@@ -202,7 +204,7 @@ class EditSequenceWorkflow:
                 keys={i for i,c in enumerate(clips) if c['group']==owner and (seq.get('linked',True) or (c['track']=='video' if track=='subtitle' else i==index))}
                 subtitles={i for i,r in enumerate(canvas.segments) if r.get('owner')==owner}
             if track=='subtitle':subtitles.add(index)
-        if canvas.selection_additive:
+        if additive:
             if already:canvas.selected_keys-=keys;canvas.selected_subtitles-=subtitles
             else:canvas.selected_keys|=keys;canvas.selected_subtitles|=subtitles
             canvas.individual_selection=canvas.individual_selection or individual

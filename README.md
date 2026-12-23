@@ -2,17 +2,77 @@
 
 Windows 11 / Python 3.14 일반 64-bit / PySide6 6.12.0. 로컬 자동 자막, 무음 후보 검토, 편집본 관리·컷 편집·MP4 출력을 지원합니다.
 
-## 실행
+## Windows에서 처음 설치하기
 
-main.py가 있는 폴더에서 실행합니다.
+Windows 11 Pro x64, 일반 CPython 3.14.7 64비트, FFmpeg·FFprobe 9.0.2에서 확인했습니다. 이 저장소는 Python 소스와 실행용 CMD를 제공합니다. 각 PC에서 한 번씩 아래 설치를 마치면 이후에는 CMD를 더블클릭해 실행할 수 있습니다.
+
+### 1. 준비
+
+1. [Python for Windows](https://www.python.org/downloads/windows/)에서 Python 3.14 일반 64비트 버전을 설치합니다. 아래 명령은 `py` 실행기를 사용합니다.
+2. [FFmpeg 다운로드](https://ffmpeg.org/download.html)에서 Windows 빌드를 받아 압축을 풉니다. `ffmpeg.exe`와 `ffprobe.exe`가 들어 있는 **bin 폴더**를 Windows 사용자 환경 변수 **Path**에 추가합니다. 영상 분석과 MP4 출력에 필요합니다.
+3. 새 PowerShell 창에서 다음 명령을 실행합니다. Python은 3.14와 64를, 나머지 두 명령은 각각 버전을 표시해야 합니다.
+
+```powershell
+py -3.14 -c "import sys, struct; print(sys.version, struct.calcsize('P') * 8)"
+ffmpeg -version
+ffprobe -version
+```
+
+### 2. 새 폴더에 받기
+
+[저장소](https://github.com/YuNi-100/AI-Video-Studio)에서 **Code → Download ZIP**을 누르고 쓰기 가능한 폴더에 압축을 풉니다. **main.py와 requirements-lock-win-py314.txt가 보이는 폴더**에서 PowerShell을 엽니다.
+
+Git이 설치되어 있다면 원하는 상위 폴더에서 아래 두 명령으로 받아도 됩니다.
+
+```powershell
+git clone https://github.com/YuNi-100/AI-Video-Studio.git
+cd AI-Video-Studio
+```
+
+### 3. PC별 최초 설치
+
+인터넷에 연결하고 다음 세 명령을 순서대로 실행합니다. 패키지 설치가 끝날 때까지 기다립니다. 마지막 결과가 `No broken requirements found.`이면 의존성 검사를 통과한 것입니다.
 
 ```powershell
 py -3.14 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip --isolated install --no-cache-dir -r requirements-lock-win-py314.txt
+.\.venv\Scripts\python.exe -m pip check
+```
+
+가상환경을 따로 활성화할 필요가 없습니다. 다른 PC로 옮길 때는 새 폴더에 소스를 받고 위 명령으로 해당 PC의 가상환경을 만드세요.
+
+### 4. 실행과 첫 점검
+
+**완성용 실행.cmd**를 더블클릭하거나 아래 명령을 실행합니다.
+
+```powershell
 .\.venv\Scripts\python.exe main.py
 ```
 
-정확한 패키지 조합은 requirements-lock-win-py314.txt를 참고하세요. Python 3.10 안내는 폐기했습니다. FFmpeg/FFprobe가 PATH에 있어야 합니다. 현재 FFmpeg 9.0.2에서 분석과 출력 필터 파일 입력(`-/filter_complex`)을 검증했습니다.
+- **테스트용 실행.cmd**도 같은 폴더의 `main.py`를 실행합니다. 두 환경을 분리하려면 서로 다른 폴더에 각각 설치하세요.
+- 창이 열리면 미디어 보관함에 `tests\fixtures\speech-test.mp4`를 추가하고 재생해 보세요. 자동 자막은 Tiny 모델과 영어로 점검할 수 있습니다. 처음 쓰는 모델은 인터넷에서 받아 `.cache\whisper`에 저장합니다. 개인 프로젝트와 모델은 저장소에 포함되지 않습니다.
+- **전체 검사.cmd**는 자동 검사를 실행합니다. 화면 및 음성 모델을 사용하는 일부 검사는 환경 변수 설정이 없으면 건너뜁니다. 앱을 닫고 Windows 데스크톱에서 아래 명령을 실행합니다. 첫 명령은 Tiny 모델을 준비하고 샘플의 자막을 생성합니다. 결과에 `"type": "done"`이 표시되면 다음 명령으로 전체 검사를 진행합니다.
+
+```powershell
+.\.venv\Scripts\python.exe -m app.features.subtitles.worker --source tests/fixtures/speech-test.mp4 --model tiny --language en --cache .cache/whisper
+$env:STUDIO_WHISPER_CACHE = "$PWD\.cache\whisper"
+$env:STUDIO_NATIVE_MEDIA_TEST = "1"
+$env:STUDIO_NATIVE_PREVIEW_TEST = "1"
+.\.venv\Scripts\python.exe tests/run_all.py
+```
+
+### 실행이 안 될 때
+
+- `py`를 찾을 수 없으면 `python --version`으로 3.14 설치를 확인하고 위의 `py -3.14` 부분을 `python`으로 바꿉니다.
+- `.venv\Scripts\python.exe`를 찾지 못하면 현재 폴더에 `main.py`가 있는지 확인하고 최초 설치를 다시 진행합니다.
+- FFmpeg 오류가 나면 새 PowerShell에서 `Get-Command ffmpeg, ffprobe`로 두 실행 파일의 경로를 확인합니다.
+- 모델 다운로드 중 `symlinks` 경고가 나타나도 자막 생성이 완료되면 계속 사용할 수 있습니다. 이 경우 캐시가 디스크 공간을 더 사용할 수 있습니다.
+- 창이 바로 닫히면 PowerShell에서 위 실행 명령을 입력해 오류 내용을 확인합니다.
+
+
+### 검증 범위
+
+커밋 2d19c12를 Windows 11 Pro PC의 새 폴더에 복제해 새 가상환경과 빈 모델 캐시로 확인했습니다. 두 CMD 실행과 정상 종료, Tiny 샘플 자막 생성, 자동 검사 296개가 모두 통과했습니다. Python과 FFmpeg는 이 PC에 이미 설치된 버전을 사용했습니다. 다른 물리 PC나 Windows 초기 설치 상태에서는 검증하지 않았습니다.
 
 ## 화면 역할
 
@@ -95,6 +155,7 @@ Ctrl+K/Delete는 컷을 클릭한 타임라인에서 사용합니다. 입력란�
 ```powershell
 $env:QT_QPA_FONTDIR = 'C:\Windows\Fonts'
 $env:HF_HUB_OFFLINE = '1'
+.\.venv\Scripts\python.exe -m app.features.subtitles.worker --source tests/fixtures/speech-test.mp4 --model tiny --language en --cache .cache/whisper
 $env:STUDIO_WHISPER_CACHE = '캐시 경로'
 .\.venv\Scripts\python.exe run_tests.py
 ```

@@ -2,7 +2,28 @@
 
 Windows 11 / Python 3.14 일반 64-bit / PySide6 6.12.0. 로컬 자동 자막, 무음 후보 검토, 편집본 관리·컷 편집·MP4 출력을 지원합니다.
 
-## Windows에서 처음 설치하기
+## Windows 11 64비트 설치
+
+[설치 파일 다운로드 · EXE, 456 MB](https://github.com/YuNi-100/AI-Video-Studio/releases/download/v0.3.0/AI-Video-Studio-0.3-Win64-Setup.exe) · [릴리스 보기](https://github.com/YuNi-100/AI-Video-Studio/releases/tag/v0.3.0)
+
+1. **AI-Video-Studio-0.3-Win64-Setup.exe** 하나를 내려받습니다. Python, FFmpeg, FFprobe가 포함되어 있습니다.
+2. 파일을 실행하고 한국어 설치 마법사를 따릅니다. 현재 사용자 계정에 설치되며 2GB 이상 여유 공간을 권장합니다.
+3. 시작 메뉴의 **AI Video Studio**를 실행합니다. 설치 중 바탕 화면 바로 가기도 선택할 수 있습니다.
+4. 영상을 추가해 재생합니다. 자동 자막을 처음 사용할 때 선택한 Whisper 모델을 내려받으므로 인터넷 연결과 추가 공간이 필요합니다.
+
+코드 서명이 없어 Windows SmartScreen 경고가 표시될 수 있습니다. 다운로드 폴더의 PowerShell에서 아래 명령으로 SHA-256을 확인하세요. 값이 다르면 실행하지 마세요.
+
+~~~powershell
+Get-FileHash .\AI-Video-Studio-0.3-Win64-Setup.exe -Algorithm SHA256
+~~~
+
+**SHA-256** 3FF1ECF4A1A6600B2D5A467DB1C5063CDD436215E0D0A65CB6C44B00DA14F581
+
+Windows 설정 → 앱 → 설치된 앱에서 제거할 수 있습니다. 프로젝트와 원본 영상은 설치 폴더 밖에 보관하세요.
+
+## 개발자용 소스 설치 (선택 사항)
+
+EXE로 설치했다면 다음 설치 절차는 건너뛰세요.
 
 Windows 11 Pro x64, 일반 CPython 3.14.7 64비트, FFmpeg·FFprobe 9.0.2에서 확인했습니다. 이 저장소는 Python 소스와 실행용 CMD를 제공합니다. 각 PC에서 한 번씩 아래 설치를 마치면 이후에는 CMD를 더블클릭해 실행할 수 있습니다.
 

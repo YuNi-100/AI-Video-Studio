@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt, QRectF, QPointF, Signal, QSignalBlocker, QPoint, QTimer,QEvent
-from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF, QBrush
+from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QSlider, QScrollBar, QCheckBox, QComboBox, QPushButton, QTabBar, QToolButton, QListWidget, QSizePolicy, QFrame
 from app.ui.components import panel, label
 from app.core.media import timecode
@@ -50,6 +50,8 @@ class TrackCanvas(QWidget):
         self.selected_track = None
         self.preview_blocks = None
         self.preview_segments = None
+        self.preview_selected_keys=set()
+        self.preview_selected_subtitles=set()
         self.selection_additive = False
         self.selection_alt = False
         self.individual_selection = False
@@ -114,7 +116,8 @@ class TrackCanvas(QWidget):
         for value in range(first,self.offset+self.span+minor,minor):
             x = round(x_at(value))
             p.drawLine(x,top,x,top+row*3)
-        overwrite_preview=bool(self.sequence_view and self.drag and self.drag[5]=='move' and self.drag[4] and not self._ripple and not self.snap_insert)
+        selected_keys=self.preview_selected_keys if self.preview_blocks is not None else self.selected_keys
+        selected_subtitles=self.preview_selected_subtitles if self.preview_segments is not None else self.selected_subtitles
         if self.selected_gap is not None:
             track,a,b=self.selected_gap
             y=top if self.gap_linked or track=='video' else top+(1 if track=='subtitle' else 2)*row
@@ -122,14 +125,14 @@ class TrackCanvas(QWidget):
             rect=QRectF(x_at(a),y+3,max(1,x_at(b)-x_at(a)),height-7)
             p.fillRect(rect,QColor(139,212,203,40))
             p.setPen(QPen(QColor('#8bd4cb'),1,Qt.PenStyle.DashLine));p.setBrush(Qt.BrushStyle.NoBrush);p.drawRect(rect)
-        for block in (self.preview_blocks if self.preview_blocks is not None and not overwrite_preview else self.blocks):
+        for block in (self.preview_blocks if self.preview_blocks is not None else self.blocks):
             track, start, end, name, key = block
             y = top + (0 if track == "video" else 2)*row
             if not self.sequence_view and self.drag and self.drag[0] == track and self.drag[1] == key:
                 delta = self.drag[4]
                 start, end = start+delta, end+delta
             rect = QRectF(x_at(start), y+4, max(3, (end-start)/self.span*width), row-9)
-            selected=self.sequence_view and (key==self.selected_clip or key in self.selected_keys)
+            selected=self.sequence_view and (key in selected_keys or (self.preview_blocks is None and key==self.selected_clip))
             p.setPen(QPen(QColor("#a5deef" if selected else ("#9567ff" if track == "video" else "#49c5b6")),2 if selected else 1))
             p.setBrush(QColor("#302448" if track == "video" else "#193c3b"))
             p.drawRoundedRect(rect, 4, 4)
@@ -150,7 +153,7 @@ class TrackCanvas(QWidget):
                 continue
             rect = QRectF(x_at(start), top+row+4, max(3, (end-start)/self.span*width), row-9)
             p.setBrush(QColor("#393327" if not segment.get("reviewed") else "#514329"))
-            p.setPen(QPen(QColor("#f7eed5" if index in self.selected_subtitles else "#aa9467" if not segment.get("reviewed") else "#d9b969"),2 if index in self.selected_subtitles else 1))
+            p.setPen(QPen(QColor("#f7eed5" if index in selected_subtitles else "#aa9467" if not segment.get("reviewed") else "#d9b969"),2 if index in selected_subtitles else 1))
             p.drawRoundedRect(rect, 3, 3)
             if rect.width() >= 18:
                 p.setPen(QColor("#f5e8c9"))
@@ -165,24 +168,10 @@ class TrackCanvas(QWidget):
         p.drawLine(x, top, x, top+row*3)
         p.restore()
         if self.sequence_view and self.drag and self.drag[4] and self.drag[5]=='move':
-            p.save();p.setClipRect(QRectF(left,top,width,row*3))
-            for track,start,end,name,key in self.drag_destinations:
-                y=top+(0 if track=='video' else 2)*row+4
-                target=QRectF(x_at(start),y,max(3,(end-start)/self.span*width),row-9)
-                if not self._ripple and not self.snap_insert:
-                    for old_track,a,b,_,old_key in self.blocks:
-                        if old_track!=track or old_key in self.selected_keys:continue
-                        a,b=max(a,start),min(b,end)
-                        if a<b:
-                            cut=QRectF(x_at(a),y,max(1,(b-a)/self.span*width),row-9)
-                            p.fillRect(cut,QColor(230,119,87,75))
-                            p.fillRect(cut,QBrush(QColor('#ed997b'),Qt.BrushStyle.BDiagPattern))
-                p.setPen(QPen(QColor('#b2e6f0'),2,Qt.PenStyle.DashLine));p.setBrush(QColor(123,210,224,35));p.drawRoundedRect(target,4,4)
-            p.restore()
             if self.snap_guide is not None:
                 p.setPen(QPen(QColor('#8bd4cb'),2));p.drawLine(round(x_at(self.snap_guide)),top,round(x_at(self.snap_guide)),top+row*3)
             p.setPen(QColor('#8bd4cb' if self.snap_insert else '#b2e6f0' if self._ripple else '#edb095'))
-            message='끝 맞춤 · 컷 길이 보존 / 필요한 뒤 컷 밀기' if self.snap_insert else '이동 불가 · 공통 경계로 옮기세요' if self.edit_blocked else '뒤 항목 함께 이동' if self._ripple else '덮어쓰기 · 점선: 놓일 위치 / 빗금: 제거될 부분'
+            message='끝 맞춤 · 덮어쓰기' if self.snap_insert else '이동 불가 · 공통 경계로 옮기세요' if self.edit_blocked else '뒤 항목 함께 이동' if self._ripple else '덮어쓰기 · 이동한 항목 우선'
             p.drawText(QRectF(95,167,max(1,self.width()-107),22),message)
         x = round(x_at(self.position))
         if left <= x <= self.width()-12:

@@ -3,7 +3,7 @@ from copy import deepcopy
 from uuid import uuid4
 from pathlib import Path
 from PySide6.QtCore import QSignalBlocker
-from app.features.timeline_actions import delete_items, gap_at, close_gap, snap_move, safe_move
+from app.features.timeline_actions import delete_items, gap_at, close_gap, snap_move
 from app.features.silence.sequence import validate_sequence, sequence_layout, sequence_clips, edit_clip, delete_clip, split_clip, sequence_sources, move_clips, delete_clips, move_timeline_items
 
 
@@ -237,13 +237,12 @@ class EditSequenceWorkflow:
                     r.pop('owner',None);r['detached']=True
         if mode=='move':
             tolerance=round(8*canvas.span/max(1,canvas.width()-107))
-            snapped=snap_move(seq,canvas.selected_keys,delta,tolerance) if not ripple and canvas.selected_keys else None
+            snapped=snap_move(seq,canvas.selected_keys,delta,tolerance,canvas.selected_subtitles) if not ripple and delta else None
             if snapped:
                 canvas.snap_guide=snapped[1];canvas.snap_insert=True
-                if snapped[0]==0:return original
-                result=safe_move(seq,canvas.selected_keys,canvas.selected_subtitles,snapped[0])
-            else:
-                result=move_timeline_items(seq,canvas.selected_keys,canvas.selected_subtitles,delta,ripple,canvas.segments)
+                delta=snapped[0]
+                if not delta:return original
+            result=move_timeline_items(seq,canvas.selected_keys,canvas.selected_subtitles,delta,ripple,canvas.segments)
             result['linked']=linked
             return result
         if track=='subtitle':
@@ -271,12 +270,19 @@ class EditSequenceWorkflow:
                 parent=next(s for s in self.project.edit_sequences if s["id"]==seq["parent_id"])
                 merge_file_view(parent,seq,candidate)
             canvas=self.timeline.canvas
-            groups={sequence_clips(seq)[i]['group'] for i in canvas.selected_keys}
-            canvas.drag_destinations=[b for b in sequence_layout(candidate)[0] if sequence_clips(candidate)[b[4]]['group'] in groups]
-            return sequence_layout(candidate,self.project.subtitles,{p:self.placement(p)['video'] for p in self.media.paths()})[:2]
+            identities={(sequence_clips(seq)[i]['group'],sequence_clips(seq)[i]['track']) for i in canvas.selected_keys}
+            new_clips=sequence_clips(candidate)
+            blocks,cues,_=sequence_layout(candidate,self.project.subtitles,{p:self.placement(p)['video'] for p in self.media.paths()})
+            canvas.preview_selected_keys={i for i,c in enumerate(new_clips) if (c['group'],c['track']) in identities}
+            ids={canvas.segments[i].get('id') for i in canvas.selected_subtitles}-{None}
+            canvas.preview_selected_subtitles={i for i,r in enumerate(cues) if r.get('id') in ids}
+            canvas.drag_destinations=[b for b in blocks if b[4] in canvas.preview_selected_keys]
+            return blocks,cues
         except ValueError:
             self.timeline.canvas.snap_guide=None;self.timeline.canvas.snap_insert=False
             self.timeline.canvas.edit_blocked=True;self.timeline.canvas.drag_destinations=[]
+            self.timeline.canvas.preview_selected_keys=set(self.timeline.canvas.selected_keys)
+            self.timeline.canvas.preview_selected_subtitles=set(self.timeline.canvas.selected_subtitles)
             return self.timeline.canvas.blocks,self.timeline.canvas.segments
 
     def sequence_snapshot(self):
@@ -346,7 +352,7 @@ class EditSequenceWorkflow:
             candidate=self.timeline_edit_candidate(index,mode,delta,ripple,track)
             if delta and sequence_clips(candidate)==sequence_clips(seq) and candidate.get('timeline_captions')==seq.get('timeline_captions'):
                 self.statusBar().showMessage('이동 범위 끝입니다. 0초 또는 앞뒤 컷과 겹치지 않는 범위에서 이동하세요.');return
-            self.commit_sequence(candidate,'끝 맞춤 · 컷 길이 보존' if self.timeline.canvas.snap_insert else '뒤 컷 함께 조정' if ripple else '컷 조정')
+            self.commit_sequence(candidate,'끝 맞춤 · 덮어쓰기' if self.timeline.canvas.snap_insert else '뒤 컷 함께 조정' if ripple else '컷 조정')
         except ValueError as exc:
             self.statusBar().showMessage(str(exc))
 

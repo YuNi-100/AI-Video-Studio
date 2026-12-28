@@ -463,6 +463,35 @@ def _overwrite_clips(clips,targets):
     return result
 
 
+def overwrite_captions(stationary, moving, clips=()):
+    """Keep moving cues intact; subtract their time spans from stationary cues."""
+    result=list(moving)
+    owners={c['group']:c for c in clips if c['track']=='video'}
+    for row in stationary:
+        parts=[(round(row['start']*1000),round(row['end']*1000))]
+        for selected in moving:
+            a,b=round(selected['start']*1000),round(selected['end']*1000)
+            remainder=[]
+            for left,right in parts:
+                if b<=left or a>=right:
+                    remainder.append((left,right))
+                else:
+                    if left<a:remainder.append((left,a))
+                    if b<right:remainder.append((b,right))
+            parts=remainder
+        for i,(left,right) in enumerate(parts):
+            item=dict(row,start=left/1000,end=right/1000)
+            if i and 'id' in item:
+                item['id']=uuid5(NAMESPACE_URL,item['id']+':overwrite:'+str(left)).hex
+            owner=owners.get(item.get('owner'))
+            if (item['start'],item['end'])!=(row['start'],row['end']) and owner:
+                # Keep linked captions trimmed when their video is moved again.
+                item['source_start']=round(owner['start']+item['start']-owner['at'],3)
+                item['source_end']=round(owner['start']+item['end']-owner['at'],3)
+            result.append(item)
+    return sorted(result,key=lambda r:r['start'])
+
+
 def move_timeline_items(seq,indices,caption_indices,delta_ms,ripple=False,captions=None):
     """Move mixed selections with one bounded delta and one history transaction."""
     clips=sequence_clips(seq);indices={i for i in indices if 0<=i<len(clips)}
@@ -479,6 +508,7 @@ def move_timeline_items(seq,indices,caption_indices,delta_ms,ripple=False,captio
     if selected:
         delta=max(delta,-round(min(rows[i]['start'] for i in selected)*1000))
         delta=min(delta,round((604800-max(rows[i]['end'] for i in selected))*1000))
+    if not delta:return validate_sequence(dict(seq,timeline_captions=rows))
     if indices:
         # The clip operation may clamp a negative ripple at the previous clip.
         result=move_clips(seq,indices,delta,ripple)
@@ -488,13 +518,24 @@ def move_timeline_items(seq,indices,caption_indices,delta_ms,ripple=False,captio
     else:result=deepcopy(seq)
     if selected or 'timeline_captions' in seq:
         old_groups={c['group']:c for c in clips if c['track']=='video'}
-        moved_groups={c['group'] for c in sequence_clips(result) if c['track']=='video' and c['group'] in old_groups and c['at']!=old_groups[c['group']]['at']}
-        for i in selected:
-            if rows[i].get('owner') in moved_groups:continue
-            rows[i]=dict(rows[i],start=round(rows[i]['start']+delta/1000,3),end=round(rows[i]['end']+delta/1000,3))
-            if rows[i].get('owner'):
-                rows[i].pop('owner',None);rows[i]['detached']=True
-        result['timeline_captions']=project_captions(seq,sequence_clips(result),rows)
+        chosen_groups={clips[i]['group'] for i in indices if clips[i]['track']=='video' or seq.get('linked',True)}
+        moved_groups={c['group'] for c in sequence_clips(result)
+                      if c['track']=='video' and c['group'] in old_groups
+                      and (ripple or c['group'] in chosen_groups)
+                      and c['at']!=old_groups[c['group']]['at']}
+        moving=[];stationary=[]
+        for i,row in enumerate(rows):
+            priority=i in selected or row.get('owner') in moved_groups
+            if i in selected and row.get('owner') not in moved_groups:
+                row=dict(row,start=round(row['start']+delta/1000,3),end=round(row['end']+delta/1000,3))
+                if row.get('owner'):
+                    row.pop('owner',None);row['detached']=True
+            (moving if priority else stationary).append(row)
+        new_clips=sequence_clips(result)
+        moving=project_captions(seq,new_clips,moving)
+        stationary=project_captions(seq,new_clips,stationary)
+        result['timeline_captions']=(sorted(stationary+moving,key=lambda r:r['start'])
+                                     if ripple or not delta else overwrite_captions(stationary,moving,new_clips))
     return validate_sequence(result)
 
 

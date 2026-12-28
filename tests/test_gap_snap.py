@@ -149,19 +149,21 @@ class GapSnapUITests(unittest.TestCase):
         self.w.undo_subtitle();self.assertEqual(self.w.active_sequence()['clips'][4]['at'],3)
         self.click(2500);QTest.keyClick(c,Qt.Key.Key_Escape);self.assertIsNone(c.selected_gap)
 
-    def test_drag_near_boundary_previews_safe_insert_and_preserves_lengths(self):
+    def test_drag_near_boundary_previews_snap_overwrite(self):
         w=self.w;c=w.timeline.canvas
         self.event(QEvent.Type.MouseButtonPress,3500,47)
         self.event(QEvent.Type.MouseMove,1530,47)
         self.assertTrue(c.snap_insert);self.assertEqual(c.snap_guide,1000)
+        self.assertEqual(sorted((b[1],b[2]) for b in c.preview_blocks if b[0]=='video'),[(0,1000),(1000,2000)])
+        self.assertEqual([r['text'] for r in c.preview_segments],['A','C'])
         c.grab()
         if os.environ.get('STUDIO_SNAP_PREVIEW'):c.grab().save(os.environ['STUDIO_SNAP_PREVIEW'])
         self.event(QEvent.Type.MouseButtonRelease,1530,47)
-        self.assertEqual([r['at'] for r in w.active_sequence()['clips']],[0,0,2,2,1,1])
+        self.assertEqual([r['at'] for r in w.active_sequence()['clips']],[0,0,1,1])
         self.assertTrue(all(r['end']-r['start']==1 for r in w.active_sequence()['clips']))
-        self.assertEqual([r['text'] for r in w.active_sequence()['timeline_captions']],['A','C','B'])
+        self.assertEqual([r['text'] for r in w.active_sequence()['timeline_captions']],['A','C'])
         w.undo_subtitle();self.assertEqual(w.active_sequence()['clips'][4]['at'],3)
-        w.redo_subtitle();self.assertEqual(w.active_sequence()['clips'][4]['at'],1)
+        w.redo_subtitle();self.assertEqual(w.active_sequence()['clips'][2]['at'],1)
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'snap.avsp';self.assertTrue(w.save_current(path=path))
             self.assertEqual([s for s in load_project(path).edit_sequences if not s.get("parent_id")],[w.active_sequence()])

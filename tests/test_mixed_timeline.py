@@ -40,6 +40,16 @@ class MixedModelTests(unittest.TestCase):
         recovered=edit_clip(moved,right,'start',-1000)
         c=next(c for c in recovered['clips'] if c['track']=='video' and c['at']==5)
         self.assertEqual((c['start'],c['end']),(3,5))
+    def test_overwrite_right_edge_can_be_restored_after_moving_blocker(self):
+        seq=sample();clips=sequence_clips(seq)
+        seq=validate_sequence(dict(seq,clips=[dict(clips[0],end=3),dict(clips[1],end=3),dict(clips[2],at=4),dict(clips[3],at=4)]))
+        cut=move_clips(seq,{2},-2000)
+        self.assertEqual(cut['clips'][0]['end'],2)
+        blocker=next(i for i,c in enumerate(cut['clips']) if c['track']=='video' and c['group']=='pair-1')
+        moved=move_clips(cut,{blocker},2000)
+        restored=edit_clip(moved,0,'end',1000)
+        self.assertEqual([(c['at'],c['start'],c['end']) for c in restored['clips'] if c['track']=='video'],[(0,0,3),(4,2,3)])
+
     def test_normal_move_crosses_neighbor_and_shift_moves_followers(self):
         s=sample();r=move_clips(s,{0},4000)
         self.assertEqual(r['clips'][0]['at'],4)
@@ -49,11 +59,21 @@ class MixedModelTests(unittest.TestCase):
         s=sample();rows=[dict(id='a',start=.2,end=.5,text='가'),dict(id='b',start=1.2,end=1.5,text='나')]
         r=move_timeline_items(s,{0},{0},1000,False,rows)
         self.assertEqual(r['clips'][0]['at'],1)
-        self.assertEqual([c['start'] for c in r['timeline_captions']],[1.2,1.2])
+        self.assertEqual([(c['id'],c['start']) for c in r['timeline_captions']],[('a',1.2)])
         r=move_timeline_items(dict(s,timeline_captions=rows),{2},{0},-1000)
         moved=next(c for c in r['clips'] if c['group']=='pair-1' and c['track']=='video')
         self.assertEqual(moved['at'],.8)
         self.assertEqual(r['timeline_captions'][0]['start'],0)
+    def test_caption_only_snap_and_overwrite_splits_target(self):
+        from app.features.timeline_actions import snap_move
+        rows=[dict(id='a',start=0,end=1,text='A',detached=True),dict(id='b',start=2,end=5,text='B',detached=True)]
+        seq=validate_sequence(dict(sample(),timeline_captions=rows))
+        self.assertEqual(snap_move(seq,set(),1030,80,{0}),(1000,2000))
+        result=move_timeline_items(seq,set(),{0},3000)
+        self.assertEqual([(r['text'],r['start'],r['end']) for r in result['timeline_captions']],[('B',2,3),('A',3,4),('B',4,5)])
+        self.assertEqual(len({r['id'] for r in result['timeline_captions']}),3)
+        self.assertEqual(seq['timeline_captions'],rows)
+
     def test_caption_shift_and_order_crossing(self):
         rows=[dict(id='a',start=.2,end=.5,text='가'),dict(id='b',start=1.2,end=1.5,text='나')]
         r=move_timeline_items(sample(),set(),{0},2000,False,rows)
@@ -179,7 +199,8 @@ class MixedUITests(unittest.TestCase):
         selected=[c.segments[i] for i in c.selected_subtitles]
         self.assertEqual(len(selected),1);self.assertEqual(selected[0]['text'],'첫 자막')
         QTest.keyClick(c,Qt.Key.Key_Delete)
-        self.assertEqual(len(self.w.active_sequence()['timeline_captions']),2)
+        self.assertEqual(len(self.w.active_sequence()['timeline_captions']),1)
+        self.w.undo_subtitle();self.assertEqual(len(self.w.active_sequence()['timeline_captions']),2)
         self.w.undo_subtitle();self.assertEqual(len(self.w.active_sequence()['timeline_captions']),3)
     def test_selection_starts_below_tracks_and_ctrl_box_adds(self):
         self.assertGreaterEqual(self.w.timeline.canvas.height(),175)
@@ -314,12 +335,27 @@ class MixedUITests(unittest.TestCase):
         cue=next(r for r in c.segments if r['text']=='둘째 자막')
         self.assertAlmostEqual(cue['start'],1.7,delta=.02)
         self.assertEqual(len(c.selected_keys),2);self.assertEqual(len(c.selected_subtitles),1)
-    def test_overwrite_preview_marks_destination_without_moving_neighbors(self):
+    def test_independent_caption_drag_snaps_and_preview_matches_commit(self):
+        c=self.w.timeline.canvas
+        self.gesture((self.x(350),90),(self.x(350),90),Qt.KeyboardModifier.AltModifier)
+        for kind,ms,button in [(QEvent.Type.MouseButtonPress,350,Qt.MouseButton.LeftButton),(QEvent.Type.MouseMove,1080,Qt.MouseButton.NoButton)]:
+            QApplication.sendEvent(c,QMouseEvent(kind,QPointF(self.x(ms),90),button,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier))
+        self.assertEqual(c.snap_guide,1200)
+        self.assertTrue(c.preview_selected_subtitles)
+        expected=[(r['text'],r['start'],r['end']) for r in c.preview_segments]
+        self.assertEqual(expected[0],('첫 자막',.9,1.2))
+        c.grab()
+        QApplication.sendEvent(c,QMouseEvent(QEvent.Type.MouseButtonRelease,QPointF(self.x(1080),90),Qt.MouseButton.LeftButton,Qt.MouseButton.NoButton,Qt.KeyboardModifier.NoModifier))
+        self.assertEqual([(r['text'],r['start'],r['end']) for r in c.segments],expected)
+        self.w.undo_subtitle();self.assertEqual(c.segments[0]['start'],.2)
+
+    def test_overwrite_preview_shows_actual_cut_without_moving_neighbors(self):
         c=self.w.timeline.canvas
         for kind,pos,button in [(QEvent.Type.MouseButtonPress,(self.x(500),47),Qt.MouseButton.LeftButton),(QEvent.Type.MouseMove,(self.x(1500),47),Qt.MouseButton.NoButton)]:
             QApplication.sendEvent(c,QMouseEvent(kind,QPointF(*pos),button,Qt.MouseButton.LeftButton,Qt.KeyboardModifier.NoModifier))
         self.assertTrue(c.drag_destinations);self.assertIsNotNone(c.preview_blocks)
-        c.grab()  # Exercise the overlay painter while a real move is active.
+        self.assertEqual(sorted((b[1],b[2]) for b in c.preview_blocks if b[0]=='video'),[(1000,2000),(2000,3000)])
+        c.grab()  # Exercise the actual candidate painter while a move is active.
         QTest.keyClick(c,Qt.Key.Key_Escape)
         self.assertIsNone(c.drag)
 

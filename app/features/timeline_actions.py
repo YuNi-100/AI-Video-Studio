@@ -99,12 +99,29 @@ def close_gap(seq,start,end,track):
     return shift_after_gaps(seq,sequence_clips(seq),seq.get('timeline_captions',[]),[(start,end)],tracks)
 
 
-def snap_move(seq,indices,delta_ms,tolerance_ms):
+def snap_move(seq,indices,delta_ms,tolerance_ms,caption_indices=()):
     clips=sequence_clips(seq);chosen={i for i in indices if 0<=i<len(clips)}
     if seq.get('linked',True):
         groups={clips[i]['group'] for i in chosen}
         chosen|={i for i,c in enumerate(clips) if c['group'] in groups}
-    if not chosen:return None
+    if not chosen:
+        rows=seq.get('timeline_captions',[])
+        selected={i for i in caption_indices if 0<=i<len(rows)}
+        if not selected:return None
+        options=[]
+        for i in selected:
+            for edge,opposite in (('start','end'),('end','start')):
+                origin=round(rows[i][edge]*1000)
+                for j,row in enumerate(rows):
+                    if j in selected:continue
+                    guide=round(row[opposite]*1000)
+                    delta=guide-origin
+                    distance=abs(delta-delta_ms)
+                    if distance<=tolerance_ms and all(round(rows[k]['start']*1000)+delta>=0 for k in selected):
+                        options.append((distance,guide,delta))
+        if not options:return None
+        _,guide,delta=min(options)
+        return delta,guide
     boundaries={};occupied={}
     minimum=min(clips[k]['at'] for k in chosen)
     for track in ('video','audio'):
